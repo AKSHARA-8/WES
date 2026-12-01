@@ -1,60 +1,80 @@
-# WholeExomePipeline
+# WES — Somatic Whole-Exome Sequencing Pipeline (Nextflow)
 
-## Description
+A Nextflow DSL2 pipeline for **somatic variant detection from whole-exome sequencing (WES)** data, from raw paired-end FASTQ files to an annotated, per-sample variant report.
+It runs several variant callers in parallel and merges their calls with an ensemble step (SomaticSeq) to improve sensitivity and reduce caller-specific false positives.
 
-A Nextflow pipeline for **whole-exome sequencing (WES)** variant detection, from raw paired-end FASTQ files to an annotated variant report per sample.
+Originally developed for cancer genomics work in a clinical research setting.
 
-The pipeline trims adapters, merges overlapping read pairs, aligns reads to the human genome and produces analysis-ready BAM files following GATK Best Practices. Variants are called with several callers in parallel, and **SomaticSeq**, a machine-learning-based ensemble method, combines their calls into a consensus VCF. **Mosdepth** calculates coverage for each exome capture region, and **Get-ITD** detects FLT3 internal tandem duplications (FLT3-ITD) from Illumina data. Variants are annotated with **VEP** and **CAVA**, and the results are merged into a final report.
+---
 
-## Pipeline summary
+## Workflow overview
 
-1. Adapter trimming (fastq-mcf)
-2. Merging of paired-end reads (PEAR)
-3. Alignment (BWA-MEM)
-4. SAM to BAM conversion (SAMtools)
-5. Final BAM files following GATK Best Practices
-   - RealignerTargetCreator / IndelRealigner
-   - BaseRecalibrator
-   - PrintReads
-   - Sorting and indexing of the recalibrated BAM files (SAMtools)
-6. Coverage per capture region (Mosdepth)
-7. Variant calling
-   - FreeBayes
-   - Platypus
-   - GATK HaplotypeCaller
-   - VarScan
-   - LoFreq
-   - Strelka
-   - Pindel
-8. Consensus calling with SomaticSeq (inputs: LoFreq, Strelka, VarScan, HaplotypeCaller, Platypus, FreeBayes)
-9. FLT3-ITD detection (Get-ITD)
-10. Annotation (VEP)
-11. Annotation (CAVA)
-12. Final merge (`Merge_csv`, inputs: Pindel, SomaticSeq, CAVA)
+```
+FASTQ (paired-end)
+   │
+   ├─ Trimmomatic ............ adapter / quality trimming
+   ├─ PEAR ................... merge overlapping read pairs
+   ├─ BWA-MEM ................ alignment to reference genome
+   │
+   ├─ SAMtools ............... convert, sort, index
+   ├─ Picard MarkDuplicates .. duplicate marking
+   ├─ GATK 3.8 ............... indel realignment + base quality recalibration (BQSR)
+   ├─ ABRA2 .................. assembly-based realignment
+   ├─ Mosdepth ............... coverage statistics
+   │
+   ├─ Variant calling (in parallel)
+   │     FreeBayes · GATK HaplotypeCaller · Strelka · Platypus
+   │     VarScan · LoFreq · Pindel
+   │
+   ├─ SomaticSeq ............. ensemble of caller outputs
+   ├─ VEP + CAVA ............. functional annotation
+   └─ Excel report ........... one annotated report per sample
+```
 
 ## Requirements
 
-- Nextflow <!-- TODO: version -->
-- Tools listed above installed and available on `PATH`
-- Reference genome <!-- TODO: GRCh37 or GRCh38 --> with BWA index
-- Exome capture BED file
-- Known sites for base recalibration (dbSNP, Mills & 1000G indels)
-- VEP cache <!-- TODO: version -->
+- [Nextflow](https://www.nextflow.io/) ≥ <!-- TODO: version you used, e.g. 22.10 -->
+- Java <!-- TODO: version -->
+- Tools listed above available on `PATH` <!-- TODO: or "via the containers defined in nextflow.config" once added -->
+- Reference files:
+  - Reference genome FASTA + BWA index <!-- TODO: GRCh37 or GRCh38? -->
+  - Known sites for BQSR (dbSNP, Mills & 1000G indels)
+  - Exome target BED file
+  - VEP cache <!-- TODO: version -->
 
-## Running the pipeline
-
-Set the input and reference paths in `run_nextflow.sh` <!-- TODO: or say where they are set -->, then run:
+## Usage
 
 ```bash
-./run_nextflow.sh > script.log
+nextflow run wes.nf \
+    --reads 'data/*_R{1,2}.fastq.gz' \
+    --genome /path/to/reference.fa \
+    --bed /path/to/targets.bed \
+    --outdir results
 ```
+
+<!-- TODO: replace the parameter names above with the real ones from wes.nf -->
 
 ## Output
 
-Results are written to `Final_Output/`, with one folder per sample.
-<!-- TODO: list the main files in each sample folder, e.g. BAM, VCFs, coverage, final report -->
+| Folder / file | Content |
+|---|---|
+| `results/<sample>/bam/` | Processed, recalibrated BAM files |
+| `results/<sample>/coverage/` | Mosdepth coverage summaries |
+| `results/<sample>/vcf/` | Raw VCFs from each caller |
+| `results/<sample>/somaticseq/` | Ensemble (consensus) variant calls |
+| `results/<sample>/<sample>_report.xlsx` | Annotated variant report |
 
+<!-- TODO: adjust to the real output structure -->
+
+## Roadmap
+
+- [ ] Containerise each process (Docker / Singularity)
+- [ ] Move parameters to `nextflow.config` and add a `-profile test` with a small dataset
+- [ ] Migrate to GATK4 (remove indel realignment, add Mutect2)
+- [ ] Continuous integration with GitHub Actions
+- [ ] Benchmark against the SEQC2 somatic reference (HCC1395) and report precision / recall
+- [ ] Split processes into `modules/`
 
 ## Author
 
-**Akshara Tekam** · [LinkedIn](https://www.linkedin.com/in/akshara-tekam/)
+**Akshara Tekam** — [LinkedIn](https://www.linkedin.com/in/akshara-tekam/)
