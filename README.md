@@ -54,13 +54,6 @@ Set the input and reference paths in `run_nextflow.sh` <!-- TODO: or say where t
 Results are written to `Final_Output/`, with one folder per sample.
 <!-- TODO: list the main files in each sample folder, e.g. BAM, VCFs, coverage, final report -->
 
-## Planned improvements
-
-- [ ] Containerise each process (Docker / Singularity)
-- [ ] Move parameters to `nextflow.config` and add a small test dataset
-- [ ] Migrate to GATK4
-- [ ] Continuous integration with GitHub Actions
-- [ ] Benchmark against a public reference sample (e.g. GIAB / SEQC2)
 
 ## Author
 
